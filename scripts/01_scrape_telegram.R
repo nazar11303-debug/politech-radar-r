@@ -15,7 +15,7 @@ clean_telegram_text <- function(text) {
   text <- stringr::str_replace_all(
     text,
     stringr::regex(
-      "(?<![[:alnum:]_])(google|youtube|threads|instagram|facebook|tiktok|приєд\\w*|підпис\\w*|надіслати\\s+новину|надіслати|надішліть|надсилайте|новину|читати|детальніше)(?![[:alnum:]_])",
+      "(?<![[:alnum:]_])(google|youtube|threads|instagram|facebook|tiktok|telegram|viber|приєд\\w*|підпис\\w*|надіслати\\s+новину|надіслати|надішліть|надсилайте|новину|читати|детальніше|джерело|фото|відео)(?![[:alnum:]_])",
       ignore_case = TRUE
     ),
     " "
