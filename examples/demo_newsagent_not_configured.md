@@ -1,4 +1,4 @@
-# NewsAgent feed → claim review
+# NewsAgent adapter: no-key status and safe run
 
 This report records an actual MCP call made from the current environment. No API key was present, so the provider was not contacted and there are no real NewsAgent articles, outlets, or cross-source matches to report. No example response from the provider's docs is presented as live evidence.
 

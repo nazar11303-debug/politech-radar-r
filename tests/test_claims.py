@@ -35,6 +35,59 @@ class VerifyClaimTests(unittest.TestCase):
         self.assertEqual(result["signals"]["evidence_coverage"], "context_only")
         self.assertEqual(result["evidence"][0]["status"], "context_only")
 
+    def test_detects_contextual_numeric_discrepancy_without_resolving_claim(self):
+        claim = "Okhtyrka drone strike injured 12 people."
+        records = [
+            IngestRecord(
+                text=claim,
+                source="Channel A",
+                metadata={"channel": "Channel A"},
+                record_id="post-12",
+            ),
+            IngestRecord(
+                text=(
+                    "Okhtyrka drone strike injured 14 people, "
+                    "including 5 children."
+                ),
+                source="Channel B",
+                metadata={"channel": "Channel B"},
+                record_id="post-14",
+            ),
+        ]
+
+        result = verify_claim(claim, records=records)
+
+        self.assertTrue(result["signals"]["contradiction_detected"])
+        self.assertEqual(
+            result["signals"]["numeric_discrepancies"][0]["values"],
+            ["12", "14"],
+        )
+        self.assertEqual(result["verdict"], "unverified")
+        self.assertIsNone(result["confidence"])
+
+    def test_unrelated_numbers_do_not_trigger_numeric_discrepancy(self):
+        claim = "Okhtyrka drone strike injured 12 people."
+        records = [
+            IngestRecord(
+                text=claim,
+                source="Channel A",
+                record_id="post-claim",
+            ),
+            IngestRecord(
+                text=(
+                    "Okhtyrka drone strike injured 12 people, "
+                    "and 14 houses were damaged."
+                ),
+                source="Channel B",
+                record_id="post-unrelated-count",
+            ),
+        ]
+
+        result = verify_claim(claim, records=records)
+
+        self.assertFalse(result["signals"]["contradiction_detected"])
+        self.assertEqual(result["signals"]["numeric_discrepancies"], [])
+
     def test_no_matching_evidence_is_explicit(self):
         result = verify_claim("A unique claim without data")
 

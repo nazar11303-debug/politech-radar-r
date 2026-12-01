@@ -6,13 +6,11 @@
 
 ## Python MCP demo
 
-See the [Aisberg sample demo](examples/demo_aisberg.md) for a reproducible analysis of a real, attributed dataset slice. All three claims remain `unverified`; matching posts are context, not independent proof.
+See the [Aisberg disagreement case: 12 vs 14 injured in Okhtyrka](examples/demo_aisberg.md) for a reproducible analysis of conflicting reports in the local sample. The result remains `unverified`; follow the [Claude Desktop screenshot/GIF checklist](examples/mcp_external_setup.md) to capture the MCP call.
 
 See the [data.gov.ua registry demo](examples/demo_registry_ua.md) for local CSV searches, and the [external MCP setup and capture checklist](examples/mcp_external_setup.md) for Claude Desktop, Cursor, and a screenshot/GIF walkthrough.
 
-See the [NewsAgent feed and claim-review demo](examples/demo_newsagent.md) for the adapter's safe PowerShell runner and its current `not_configured` result when no API key is present.
-
-The six MCP tools are `verify_claim` (heuristic claim signals against repository records), `search_repository` (literal search in aggregate reports), `ingest_aisberg` (load an explicitly supplied Aisberg file or URL), `fetch_newsagent` (load a local response or call the documented API when configured), `search_registry` (search a supplied local export), and `inspect_media` (local file hash and metadata inspection).
+The six MCP tools are `verify_claim` (heuristic claim signals against repository records), `search_repository` (literal search in aggregate reports), `ingest_aisberg` (load an explicitly supplied Aisberg file or URL), `fetch_newsagent` (load a local response or call the optional documented API; requires `NEWSAGENT_API_KEY`), `search_registry` (search a supplied local export), and `inspect_media` (local file hash and metadata inspection). Without the NewsAgent key or a local response file, `fetch_newsagent` reports `not_configured`.
 
 ### MCP visual demo
 
@@ -142,7 +140,7 @@ The generated `data/raw_posts.csv` contains post text and is excluded from versi
 
 The package exposes six local MCP tools:
 
-- `verify_claim` accepts a claim plus optional context, source references, and date. It returns `claim`, `verdict`, `confidence`, `evidence`, `limitations`, and `signals`. Signals include heuristic terms/entities/numbers/dates, record matches, evidence coverage, and source-reported verdict inconsistencies. A mention or an imported verdict never becomes independent confirmation: verdict stays `unverified`, confidence is `null`, and caller-provided source references are `not_checked`.
+- `verify_claim` accepts a claim plus optional context, source references, and date. It returns `claim`, `verdict`, `confidence`, `evidence`, `limitations`, and `signals`. Signals include heuristic terms/entities/numbers/dates, record matches, evidence coverage, source-reported verdict inconsistencies, and a contextual numeric-discrepancy flag with matched record IDs. That flag is a heuristic lead, not a truth verdict. A mention or an imported verdict never becomes independent confirmation: verdict stays `unverified`, confidence is `null`, and caller-provided source references are `not_checked`.
 - `search_repository` searches literal word overlap in CSV summaries under `output/`. Matches are marked `aggregate_context_only`; counts and keyword-frame labels are not evidence that a claim is true. The ignored `data/raw_posts.csv` is never read.
 - `ingest_aisberg` reads an explicitly supplied Aisberg monthly JSONL snapshot or per-cluster JSON file, or fetches a directly supplied HTTP(S) URL. It does not download the dataset by default and enforces a record limit.
 - `fetch_newsagent` reads a local JSON/JSONL response file or requests the documented NewsAgent Data `/v1/feed` endpoint when `NEWSAGENT_API_KEY` is configured. The key is sent only to the documented HTTPS host; query parameters are restricted to those in its published API documentation. Provider scores and labels are imported data, not independently verified conclusions.
@@ -204,7 +202,7 @@ Official source documentation:
 
 Доступні шість локальних інструментів MCP:
 
-- `verify_claim` приймає твердження та необов'язкові контекст, посилання на джерела й дату. Результат містить `claim`, `verdict`, `confidence`, `evidence`, `limitations` і `signals`. Сигнали включають евристичні терми/сутності/числа/дати, збіги записів, наявність контексту та розбіжність вердиктів джерел. Згадка чи імпортований вердикт не стають незалежним підтвердженням: вердикт лишається `unverified`, впевненість — `null`, надані посилання позначаються `not_checked`.
+- `verify_claim` приймає твердження та необов'язкові контекст, посилання на джерела й дату. Результат містить `claim`, `verdict`, `confidence`, `evidence`, `limitations` і `signals`. Сигнали включають евристичні терми/сутності/числа/дати, збіги записів, наявність контексту, розбіжність вердиктів джерел і прапорець числової розбіжності в контекстних збігах із ID записів. Це евристична підказка для перевірки, а не вердикт істинності. Згадка чи імпортований вердикт не стають незалежним підтвердженням: вердикт лишається `unverified`, впевненість — `null`, надані посилання позначаються `not_checked`.
 - `search_repository` шукає буквальні збіги слів у CSV-звітах із `output/`. Збіги мають статус `aggregate_context_only`; частоти та фрейми не доводять істинність твердження. Ігнорований файл `data/raw_posts.csv` не читається.
 - `ingest_aisberg` читає явно переданий місячний JSONL-файл або JSON-звіт кластера Aisberg чи завантажує прямо переданий HTTP(S) URL. Автоматичного завантаження датасету немає; діє обмеження кількості записів.
 - `fetch_newsagent` читає локальну JSON/JSONL-відповідь або викликає документований endpoint NewsAgent Data `/v1/feed`, якщо налаштовано `NEWSAGENT_API_KEY`. Ключ передається лише документованому HTTPS-хосту; параметри обмежені опублікованою документацією API. Оцінки й мітки провайдера не є незалежно перевіреними висновками.

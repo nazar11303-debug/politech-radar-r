@@ -32,6 +32,8 @@ NEGATION_MARKERS = {
     "не", "ні", "немає", "нема", "жоден", "жодна", "жодного",
     "not", "no", "never", "without",
 }
+_MIN_MATCHED_CLAIM_TERMS = 3
+_MIN_SHARED_NUMBER_CONTEXT_TERMS = 5
 
 
 def _terms(text: str) -> list[str]:
@@ -58,6 +60,113 @@ def _dates(text: str) -> list[str]:
             continue
         found.append(candidate)
     return list(dict.fromkeys(found))
+
+
+def _numeric_mentions(text: str) -> list[tuple[str, set[str]]]:
+    valid_dates = _dates(text)
+    date_spans = [
+        match.span()
+        for match in DATE_PATTERN.finditer(text)
+        if match.group() in valid_dates
+    ]
+    word_matches = [
+        match
+        for match in TOKEN_PATTERN.finditer(text)
+        if any(character.isalpha() for character in match.group())
+    ]
+    mentions: list[tuple[str, set[str]]] = []
+    for number in NUMBER_PATTERN.finditer(text):
+        if any(
+            number.start() < date_end and number.end() > date_start
+            for date_start, date_end in date_spans
+        ):
+            continue
+        preceding = [
+            match.group()
+            for match in word_matches
+            if match.end() <= number.start()
+        ][-4:]
+        following = [
+            match.group()
+            for match in word_matches
+            if match.start() >= number.end()
+        ][:4]
+        value = re.sub(r"\s+", "", number.group()).replace(",", ".")
+        mentions.append((value, set(_terms(" ".join(preceding + following)))))
+    return mentions
+
+
+def _numeric_discrepancies(
+    claim_mentions: list[tuple[str, set[str]]],
+    matched_records: Sequence[tuple[int, IngestRecord, list[str]]],
+) -> list[dict[str, Any]]:
+    """Find possible numeric conflicts in similar record contexts, not truth."""
+    if not claim_mentions:
+        return []
+
+    claim_contexts: dict[str, list[set[str]]] = {}
+    for value, context_terms in claim_mentions:
+        claim_contexts.setdefault(value, []).append(context_terms)
+
+    baseline_by_value: dict[str, tuple[IngestRecord, set[str]]] = {}
+    for _, record, matched_terms in matched_records:
+        if (
+            len(matched_terms) < _MIN_MATCHED_CLAIM_TERMS
+            or record.source_status not in {"available", "loaded"}
+            or record.metadata.get("incomplete") is True
+        ):
+            continue
+        for value, context_terms in _numeric_mentions(record.text):
+            if value not in claim_contexts:
+                continue
+            if any(
+                len(context_terms & claim_context) >= _MIN_SHARED_NUMBER_CONTEXT_TERMS
+                for claim_context in claim_contexts[value]
+            ):
+                baseline_by_value.setdefault(value, (record, context_terms))
+
+    discrepancies: list[dict[str, Any]] = []
+    seen: set[tuple[str, str, str, str]] = set()
+    for _, record, matched_terms in matched_records:
+        if (
+            len(matched_terms) < _MIN_MATCHED_CLAIM_TERMS
+            or record.source_status not in {"available", "loaded"}
+            or record.metadata.get("incomplete") is True
+        ):
+            continue
+        for value, context_terms in _numeric_mentions(record.text):
+            for claim_value, (claim_record, claim_context) in baseline_by_value.items():
+                if value == claim_value or record is claim_record:
+                    continue
+                shared_context_terms = context_terms & claim_context
+                if len(shared_context_terms) < _MIN_SHARED_NUMBER_CONTEXT_TERMS:
+                    continue
+                key = (
+                    claim_record.record_id or claim_record.source,
+                    claim_value,
+                    record.record_id or record.source,
+                    value,
+                )
+                if key in seen:
+                    continue
+                seen.add(key)
+                discrepancies.append(
+                    {
+                        "values": [claim_value, value],
+                        "record_ids": [
+                            claim_record.record_id,
+                            record.record_id,
+                        ],
+                        "channels": [
+                            claim_record.metadata.get("channel"),
+                            record.metadata.get("channel"),
+                        ],
+                        "shared_context_terms": sorted(shared_context_terms),
+                    }
+                )
+                if len(discrepancies) == 20:
+                    return discrepancies
+    return discrepancies
 
 
 def extract_claim_signals(claim: str) -> dict[str, Any]:
@@ -206,6 +315,10 @@ def verify_claim(
         evidence_coverage = "reported_evidence_present_unreviewed"
     else:
         evidence_coverage = "context_only"
+    numeric_discrepancies = _numeric_discrepancies(
+        _numeric_mentions(normalized_claim),
+        matched_records,
+    )
 
     signals.update(
         {
@@ -218,6 +331,8 @@ def verify_claim(
             "inconsistent_source_reports": len(exact_reported_verdicts) > 1,
             "incomplete_record_count": len(incomplete_records),
             "data_status": data_status,
+            "contradiction_detected": bool(numeric_discrepancies),
+            "numeric_discrepancies": numeric_discrepancies,
         }
     )
 
@@ -239,6 +354,10 @@ def verify_claim(
     if len(exact_reported_verdicts) > 1:
         limitations.append(
             "Source-reported verdict labels differ for an exact matching claim; this is a data inconsistency signal, not a resolved factual contradiction."
+        )
+    if numeric_discrepancies:
+        limitations.append(
+            "Different numbers appear in records with overlapping claim terms and nearby context; this is a possible discrepancy signal, not proof that the records describe the same event or that either value is correct."
         )
     if incomplete_records:
         limitations.append(
