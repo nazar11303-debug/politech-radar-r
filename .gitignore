@@ -1,7 +1,7 @@
 .Rhistory
 .RData
 .Rproj.user/
-data/raw_posts.csv
+data/
 .venv/
 __pycache__/
 *.py[cod]

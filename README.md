@@ -4,6 +4,27 @@
 
 [Українська версія нижче](#аналіз-політичного-та-новинного-контенту-в-telegram)
 
+## Python MCP demo
+
+See the [Aisberg sample demo](examples/demo_aisberg.md) for a reproducible analysis of a real, attributed dataset slice. All three claims remain `unverified`; matching posts are context, not independent proof.
+
+The six MCP tools are `verify_claim` (heuristic claim signals against repository records), `search_repository` (literal search in aggregate reports), `ingest_aisberg` (load an explicitly supplied Aisberg file or URL), `fetch_newsagent` (load a local response or call the documented API when configured), `search_registry` (search a supplied local export), and `inspect_media` (local file hash and metadata inspection).
+
+### Windows MCP configuration
+
+Copy this entry into your MCP host configuration:
+
+```json
+{
+  "mcpServers": {
+    "politech-radar-r": {
+      "command": "C:\\Users\\Nazar\\Projects\\politech-radar-r\\.venv\\Scripts\\python.exe",
+      "args": ["-m", "mcp_server"]
+    }
+  }
+}
+```
+
 ## Project goal
 
 This open project collects recent posts from public Telegram web previews and summarizes recurring terms and media/political narrative frames. It is designed as a transparent research and portfolio project, not as a source of automated fact-checking or political persuasion. Public posts can be incomplete, edited, or removed; validate findings against primary sources.
@@ -131,18 +152,7 @@ For image EXIF inspection, install the optional media dependency:
 
 The server uses MCP stdio transport by default. Keep the server process under the MCP host; do not run the command in a terminal and expect it to print a response.
 
-Example Claude Desktop `claude_desktop_config.json` entry (replace the paths with your local repository path):
-
-```json
-{
-  "mcpServers": {
-    "politech-radar-r": {
-      "command": "C:\\path\\to\\politech-radar-r\\.venv\\Scripts\\python.exe",
-      "args": ["-m", "mcp_server"]
-    }
-  }
-}
-```
+For a copyable Windows MCP configuration, see [the quick-start entry above](#windows-mcp-configuration).
 
 Run the unit tests and the MCP stdio subprocess integration test with:
 
