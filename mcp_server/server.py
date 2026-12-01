@@ -11,6 +11,9 @@ from ingest.aisberg import AisbergDatasetAdapter
 from ingest.newsagent import NEWSAGENT_FEED_URL, NewsAgentAdapter
 from ingest.repository import load_repository_records
 from mcp_server.repository import search_repository_data
+from media_verify.local import inspect_media as inspect_local_media
+from registries.contracts import RegistryFieldMap
+from registries.local import LocalRegistryAdapter
 
 
 mcp = MCPServer("politech-radar-r")
@@ -105,6 +108,24 @@ def fetch_newsagent(
         ],
         "limitations": result.limitations,
     }
+
+
+@mcp.tool()
+def search_registry(
+    query: str,
+    path: str | None = None,
+    field_map: dict[str, str] | None = None,
+) -> dict[str, object]:
+    """Search only a caller-supplied local registry export; matches stay unverified."""
+    mapping = RegistryFieldMap(**field_map) if field_map else None
+    result = LocalRegistryAdapter(path, field_map=mapping).lookup(query)
+    return result.to_dict()
+
+
+@mcp.tool()
+def inspect_media(path: str) -> dict[str, object]:
+    """Inspect a local media file's hash, format, and optional metadata."""
+    return inspect_local_media(path)
 
 
 def main() -> None:

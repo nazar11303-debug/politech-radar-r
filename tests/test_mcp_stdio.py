@@ -1,7 +1,10 @@
-import anyio
+import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+
+import anyio
 
 from mcp import Client, StdioServerParameters
 
@@ -27,6 +30,8 @@ class MCPStdioIntegrationTests(unittest.TestCase):
                         "search_repository",
                         "ingest_aisberg",
                         "fetch_newsagent",
+                        "search_registry",
+                        "inspect_media",
                     },
                 )
 
@@ -60,6 +65,77 @@ class MCPStdioIntegrationTests(unittest.TestCase):
                 self.assertEqual(
                     newsagent.structured_content["status"], "not_configured"
                 )
+
+                unconfigured_registry = await client.call_tool(
+                    "search_registry", {"query": "REG-42"}
+                )
+                self.assertFalse(unconfigured_registry.is_error)
+                self.assertEqual(
+                    unconfigured_registry.structured_content["status"],
+                    "not_configured",
+                )
+
+                missing_media = await client.call_tool(
+                    "inspect_media", {"path": "missing-media-fixture.png"}
+                )
+                self.assertFalse(missing_media.is_error)
+                self.assertEqual(
+                    missing_media.structured_content["status"], "unavailable"
+                )
+                self.assertEqual(
+                    missing_media.structured_content["authenticity_status"],
+                    "unverified",
+                )
+
+                with tempfile.TemporaryDirectory() as temporary_directory:
+                    root = Path(temporary_directory)
+                    registry_path = root / "export.json"
+                    registry_path.write_text(
+                        json.dumps(
+                            {
+                                "records": [
+                                    {
+                                        "registration": "REG-42",
+                                        "organization": "Local Example",
+                                    }
+                                ]
+                            }
+                        ),
+                        encoding="utf-8",
+                    )
+                    media_path = root / "sample.bin"
+                    media_path.write_bytes(b"local media fixture")
+
+                    registry = await client.call_tool(
+                        "search_registry",
+                        {
+                            "query": "REG-42",
+                            "path": str(registry_path),
+                            "field_map": {
+                                "identifier": "registration",
+                                "name": "organization",
+                            },
+                        },
+                    )
+                    self.assertFalse(registry.is_error)
+                    self.assertEqual(
+                        registry.structured_content["status"], "unverified"
+                    )
+                    self.assertEqual(
+                        registry.structured_content["matches"][0]["identifier"],
+                        "REG-42",
+                    )
+
+                    media = await client.call_tool(
+                        "inspect_media", {"path": str(media_path)}
+                    )
+                    self.assertFalse(media.is_error)
+                    self.assertEqual(media.structured_content["status"], "available")
+                    self.assertEqual(
+                        media.structured_content["authenticity_status"],
+                        "unverified",
+                    )
+                    self.assertEqual(len(media.structured_content["sha256"]), 64)
 
         anyio.run(exercise_server)
 

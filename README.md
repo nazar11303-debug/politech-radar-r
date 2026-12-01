@@ -98,12 +98,14 @@ The generated `data/raw_posts.csv` contains post text and is excluded from versi
 
 ## Modular Python MCP tools
 
-The package exposes four local MCP tools:
+The package exposes six local MCP tools:
 
 - `verify_claim` accepts a claim plus optional context, source references, and date. It returns `claim`, `verdict`, `confidence`, `evidence`, `limitations`, and `signals`. Signals include heuristic terms/entities/numbers/dates, record matches, evidence coverage, and source-reported verdict inconsistencies. A mention or an imported verdict never becomes independent confirmation: verdict stays `unverified`, confidence is `null`, and caller-provided source references are `not_checked`.
 - `search_repository` searches literal word overlap in CSV summaries under `output/`. Matches are marked `aggregate_context_only`; counts and keyword-frame labels are not evidence that a claim is true. The ignored `data/raw_posts.csv` is never read.
 - `ingest_aisberg` reads an explicitly supplied Aisberg monthly JSONL snapshot or per-cluster JSON file, or fetches a directly supplied HTTP(S) URL. It does not download the dataset by default and enforces a record limit.
 - `fetch_newsagent` reads a local JSON/JSONL response file or requests the documented NewsAgent Data `/v1/feed` endpoint when `NEWSAGENT_API_KEY` is configured. The key is sent only to the documented HTTPS host; query parameters are restricted to those in its published API documentation. Provider scores and labels are imported data, not independently verified conclusions.
+- `search_registry` searches only a caller-supplied local CSV/JSON/JSONL file or directory. Without a path it returns `not_configured`; matches remain `unverified`, and `no_match` applies only to the supplied export.
+- `inspect_media` inspects a caller-supplied local file, returning its SHA-256, size, detected format, and optional image metadata. A missing file returns `unavailable`; without Pillow EXIF is `not_checked`. File measurements never certify authenticity.
 
 The R pipeline remains the data-generation and analysis layer. `ingest/repository.py` adapts its aggregate CSV output into normalized records; the adapter only reads CSV files under `output/`, never files in `data/` or ignored raw inputs. Aisberg monthly records and cluster fact-check reports are supported using the dataset's published schemas. Aisberg data is CC BY 4.0; attribute the dataset if reusing it. The NewsAgent endpoint and `X-API-Key` authentication follow the provider's docs. These external adapters preserve source and status, but do not validate upstream claims or evidence.
 
@@ -169,12 +171,14 @@ Official source documentation:
 
 ### Модульні інструменти Python MCP
 
-Доступні чотири локальні інструменти MCP:
+Доступні шість локальних інструментів MCP:
 
 - `verify_claim` приймає твердження та необов'язкові контекст, посилання на джерела й дату. Результат містить `claim`, `verdict`, `confidence`, `evidence`, `limitations` і `signals`. Сигнали включають евристичні терми/сутності/числа/дати, збіги записів, наявність контексту та розбіжність вердиктів джерел. Згадка чи імпортований вердикт не стають незалежним підтвердженням: вердикт лишається `unverified`, впевненість — `null`, надані посилання позначаються `not_checked`.
 - `search_repository` шукає буквальні збіги слів у CSV-звітах із `output/`. Збіги мають статус `aggregate_context_only`; частоти та фрейми не доводять істинність твердження. Ігнорований файл `data/raw_posts.csv` не читається.
 - `ingest_aisberg` читає явно переданий місячний JSONL-файл або JSON-звіт кластера Aisberg чи завантажує прямо переданий HTTP(S) URL. Автоматичного завантаження датасету немає; діє обмеження кількості записів.
 - `fetch_newsagent` читає локальну JSON/JSONL-відповідь або викликає документований endpoint NewsAgent Data `/v1/feed`, якщо налаштовано `NEWSAGENT_API_KEY`. Ключ передається лише документованому HTTPS-хосту; параметри обмежені опублікованою документацією API. Оцінки й мітки провайдера не є незалежно перевіреними висновками.
+- `search_registry` шукає лише в явно переданому локальному CSV/JSON/JSONL-файлі або каталозі. Без шляху повертає `not_configured`; збіги мають статус `unverified`, а `no_match` стосується лише переданої вигрузки.
+- `inspect_media` перевіряє явно переданий локальний файл і повертає SHA-256, розмір, визначений формат і доступні метадані зображення. Відсутній файл повертає `unavailable`; без Pillow EXIF має статус `not_checked`. Вимірювання файлу не підтверджують його автентичність.
 
 R-конвеєр залишається шаром збору й аналізу. `ingest/repository.py` перетворює агреговані CSV-звіти на нормалізовані записи та читає лише CSV з `output/`, не звертаючись до `data/` чи ігнорованих сирих файлів. Місячні записи й звіти фактчекінгу Aisberg читаються за опублікованими схемами. Ліцензія Aisberg — CC BY 4.0; при повторному використанні потрібна атрибуція. Endpoint і заголовок `X-API-Key` NewsAgent узяті з документації провайдера. Адаптери зберігають джерело та статус, але не перевіряють твердження чи докази першоджерел.
 
