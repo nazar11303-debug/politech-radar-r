@@ -18,9 +18,12 @@ dev = [
 media = [
     "Pillow>=10",
 ]
+web = [
+    "gradio>=5,<7",
+]
 
 [project.scripts]
 politech-radar-mcp = "mcp_server.server:main"
 
 [tool.setuptools]
-packages = ["core", "ingest", "registries", "media_verify", "mcp_server"]
+packages = ["core", "ingest", "registries", "media_verify", "mcp_server", "web_demo"]

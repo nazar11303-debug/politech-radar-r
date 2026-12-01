@@ -12,6 +12,23 @@ See the [data.gov.ua registry demo](examples/demo_registry_ua.md) for local CSV 
 
 The six MCP tools are `verify_claim` (heuristic claim signals against repository records), `search_repository` (literal search in aggregate reports), `ingest_aisberg` (load an explicitly supplied Aisberg file or URL), `fetch_newsagent` (load a local response or call the optional documented API; requires `NEWSAGENT_API_KEY`), `search_registry` (search a supplied local export), and `inspect_media` (local file hash and metadata inspection). Without the NewsAgent key or a local response file, `fetch_newsagent` reports `not_configured`.
 
+### Local Gradio demo
+
+Install the optional Gradio and media extras, then start the interface from the repository directory:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -e ".[dev,media,web]"
+.\.venv\Scripts\python.exe -m web_demo
+```
+
+The browser opens at `http://127.0.0.1:7860`. The three tabs provide claim analysis (including the Okhtyrka `12 vs 14` preset), local registry search, and media inspection. If `data/aisberg_sample.jsonl` is absent, Aisberg reports `not_configured`; a supplied missing path reports `unavailable`. The interface binds to loopback, disables Gradio analytics, keeps sharing disabled, and uses no external data APIs. Verdicts stay `unverified`: this highlights context and possible discrepancies, not an automatic judge of truth. Stop with `Ctrl+C`.
+
+To select a different local Aisberg file:
+
+```powershell
+.\.venv\Scripts\python.exe -m web_demo --aisberg-path .\data\aisberg_sample.jsonl
+```
+
 ### MCP visual demo
 
 After recording with the [screenshot/GIF checklist](examples/mcp_external_setup.md), place the capture in `examples/` and uncomment the matching image line below. No capture is checked in yet.
@@ -125,6 +142,7 @@ mcp_server/                     # local MCP tools (Python)
 ingest/                         # normalized records and repository/Aisberg/NewsAgent adapters
 registries/                     # local CSV/JSON/JSONL registry-export lookup
 media_verify/                   # local hash, format, and optional EXIF inspection
+web_demo/                       # optional Gradio local interface
 tests/                          # Python tests
 pyproject.toml                  # Python package and MCP SDK dependency
 run_pipeline.R
@@ -214,6 +232,17 @@ R-конвеєр залишається шаром збору й аналізу.
 `registries/` містить `LocalRegistryAdapter` для явно переданих CSV-, JSON- і JSONL-файлів або каталогу з такими вигрузками. Якщо назви колонок відрізняються, передайте `RegistryFieldMap`. Знайдений запис має статус `unverified`; завершений пошук без збігів — `no_match`; відсутня конфігурація та неповна вигрузка мають окремі статуси. Віддалені API реєстрів не припускаються й не налаштовані.
 
 `media_verify/` надає `inspect_media` і `LocalMediaVerifier` для локальних файлів: SHA-256, розмір, пошук підписів поширених форматів зображень/аудіо/відео та порівняння формату з розширенням. EXIF-метадані зображень читаються через необов'язкову бібліотеку Pillow; без неї статус EXIF — `not_checked`, а не «відсутній». Відсутність EXIF вказується лише після успішної перевірки. `authenticity_status` завжди `unverified`: хеш і метадані не підтверджують джерело, історію редагувань чи автентичність. Метадані відео/аудіо та криміналістичний аналіз монтажу не реалізовані.
+
+### Локальне Gradio-демо
+
+Встановіть необов'язкові залежності Gradio та медіаінспекції й запустіть інтерфейс із кореня репозиторію:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -e ".[dev,media,web]"
+.\.venv\Scripts\python.exe -m web_demo
+```
+
+Браузер відкриється за адресою `http://127.0.0.1:7860`. Три вкладки надають аналіз тверджень (зокрема пресет Охтирки `12 vs 14`), локальний пошук у реєстрі та інспекцію медіа. Якщо `data/aisberg_sample.jsonl` відсутній, Aisberg повертає `not_configured`; для переданого відсутнього шляху — `unavailable`. Інтерфейс доступний лише на loopback, аналітика Gradio та спільний доступ вимкнені, зовнішні API джерел не викликаються. Вердикти лишаються `unverified`: інтерфейс підсвічує контекст і можливі розбіжності, а не автоматично визначає істину. Зупиніть через `Ctrl+C`.
 
 Для виклику API NewsAgent задайте `NEWSAGENT_API_KEY` у середовищі MCP-хоста для цього сервера. Не додавайте ключ до Git. Без локального файлу або ключа `fetch_newsagent` повертає `not_configured`. `ingest_aisberg` так само повертає цей статус без шляху чи URL. Джерела документації: [схеми Aisberg](https://huggingface.co/datasets/aisbergpublicorganization/telegram-news-ua-dataset), [завантаження й ліцензія Aisberg](https://aisberg.live/data/), [API NewsAgent](https://newsagentdata.com/documentation/).
 
