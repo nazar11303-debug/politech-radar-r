@@ -14,6 +14,20 @@ See the [NewsAgent feed and claim-review demo](examples/demo_newsagent.md) for t
 
 The six MCP tools are `verify_claim` (heuristic claim signals against repository records), `search_repository` (literal search in aggregate reports), `ingest_aisberg` (load an explicitly supplied Aisberg file or URL), `fetch_newsagent` (load a local response or call the documented API when configured), `search_registry` (search a supplied local export), and `inspect_media` (local file hash and metadata inspection).
 
+### MCP visual demo
+
+After recording with the [screenshot/GIF checklist](examples/mcp_external_setup.md), place the capture in `examples/` and uncomment the matching image line below. No capture is checked in yet.
+
+```text
+GIF:        examples/mcp_demo.gif
+Screenshot: examples/mcp_demo.png
+```
+
+<!-- Uncomment after adding the corresponding capture file:
+![MCP server tool call and structured response](examples/mcp_demo.gif)
+![MCP server tool call and structured response](examples/mcp_demo.png)
+-->
+
 ### Windows MCP configuration
 
 The Claude Desktop and Cursor stdio JSON formats document `command` and `args`, but not a `cwd` field. This bootstrap sets the repository as the server process working directory before starting the module:
