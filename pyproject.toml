@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "politech-radar-r"
 version = "0.1.0"
-description = "Local MCP tools and claim-checking interfaces for Politech Radar R"
+description = "Local MCP, claim analysis, registry lookup, and media inspection for Politech Radar R"
 requires-python = ">=3.11"
 dependencies = [
     "mcp>=2,<3",
@@ -14,6 +14,9 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
     "pytest>=8",
+]
+media = [
+    "Pillow>=10",
 ]
 
 [project.scripts]

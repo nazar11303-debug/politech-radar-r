@@ -83,8 +83,8 @@ output/
 core/                           # claim signals, evidence coverage, and limitations
 mcp_server/                     # local MCP tools (Python)
 ingest/                         # normalized records and repository/Aisberg/NewsAgent adapters
-registries/                     # future registry-lookup interface
-media_verify/                   # future media-verification interface
+registries/                     # local CSV/JSON/JSONL registry-export lookup
+media_verify/                   # local hash, format, and optional EXIF inspection
 tests/                          # Python tests
 pyproject.toml                  # Python package and MCP SDK dependency
 run_pipeline.R
@@ -107,7 +107,9 @@ The package exposes four local MCP tools:
 
 The R pipeline remains the data-generation and analysis layer. `ingest/repository.py` adapts its aggregate CSV output into normalized records; the adapter only reads CSV files under `output/`, never files in `data/` or ignored raw inputs. Aisberg monthly records and cluster fact-check reports are supported using the dataset's published schemas. Aisberg data is CC BY 4.0; attribute the dataset if reusing it. The NewsAgent endpoint and `X-API-Key` authentication follow the provider's docs. These external adapters preserve source and status, but do not validate upstream claims or evidence.
 
-`registries/` and `media_verify/` remain interfaces only; no registry or media-verification provider is configured.
+`registries/` provides `LocalRegistryAdapter` for an explicitly supplied CSV, JSON, or JSONL file or a directory of those exports. Use `RegistryFieldMap` when the export uses non-standard column names. A matching row returns `unverified`; a complete search with no match returns `no_match`; missing configuration and incomplete exports are reported separately. No remote registry API is assumed or configured.
+
+`media_verify/` provides `inspect_media` and `LocalMediaVerifier` for local files. They calculate SHA-256 and size, detect common image/audio/video signatures, and compare the detected format with the filename extension. Image EXIF inspection uses the optional Pillow dependency; without it, metadata status is `not_checked`, not “no EXIF”. A missing EXIF block is only reported after successful inspection. All results keep `authenticity_status: unverified`: hashes and metadata do not prove source, editing history, or authenticity. Video/audio container metadata and forensic tamper analysis are not implemented.
 
 ### Install and run
 
@@ -117,6 +119,12 @@ Python 3.11+ and the official MCP Python SDK v2 are required. From the repositor
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -e ".[dev]"
 .\.venv\Scripts\python.exe -m mcp_server
+```
+
+For image EXIF inspection, install the optional media dependency:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -e ".[media]"
 ```
 
 The server uses MCP stdio transport by default. Keep the server process under the MCP host; do not run the command in a terminal and expect it to print a response.
@@ -168,9 +176,15 @@ Official source documentation:
 - `ingest_aisberg` читає явно переданий місячний JSONL-файл або JSON-звіт кластера Aisberg чи завантажує прямо переданий HTTP(S) URL. Автоматичного завантаження датасету немає; діє обмеження кількості записів.
 - `fetch_newsagent` читає локальну JSON/JSONL-відповідь або викликає документований endpoint NewsAgent Data `/v1/feed`, якщо налаштовано `NEWSAGENT_API_KEY`. Ключ передається лише документованому HTTPS-хосту; параметри обмежені опублікованою документацією API. Оцінки й мітки провайдера не є незалежно перевіреними висновками.
 
-R-конвеєр залишається шаром збору й аналізу. `ingest/repository.py` перетворює агреговані CSV-звіти на нормалізовані записи та читає лише CSV з `output/`, не звертаючись до `data/` чи ігнорованих сирих файлів. Місячні записи й звіти фактчекінгу Aisberg читаються за опублікованими схемами. Ліцензія Aisberg — CC BY 4.0; при повторному використанні потрібна атрибуція. Endpoint і заголовок `X-API-Key` NewsAgent узяті з документації провайдера. Адаптери зберігають джерело та статус, але не перевіряють твердження чи докази першоджерел. `registries/` і `media_verify/` поки є лише інтерфейсами.
+R-конвеєр залишається шаром збору й аналізу. `ingest/repository.py` перетворює агреговані CSV-звіти на нормалізовані записи та читає лише CSV з `output/`, не звертаючись до `data/` чи ігнорованих сирих файлів. Місячні записи й звіти фактчекінгу Aisberg читаються за опублікованими схемами. Ліцензія Aisberg — CC BY 4.0; при повторному використанні потрібна атрибуція. Endpoint і заголовок `X-API-Key` NewsAgent узяті з документації провайдера. Адаптери зберігають джерело та статус, але не перевіряють твердження чи докази першоджерел.
+
+`registries/` містить `LocalRegistryAdapter` для явно переданих CSV-, JSON- і JSONL-файлів або каталогу з такими вигрузками. Якщо назви колонок відрізняються, передайте `RegistryFieldMap`. Знайдений запис має статус `unverified`; завершений пошук без збігів — `no_match`; відсутня конфігурація та неповна вигрузка мають окремі статуси. Віддалені API реєстрів не припускаються й не налаштовані.
+
+`media_verify/` надає `inspect_media` і `LocalMediaVerifier` для локальних файлів: SHA-256, розмір, пошук підписів поширених форматів зображень/аудіо/відео та порівняння формату з розширенням. EXIF-метадані зображень читаються через необов'язкову бібліотеку Pillow; без неї статус EXIF — `not_checked`, а не «відсутній». Відсутність EXIF вказується лише після успішної перевірки. `authenticity_status` завжди `unverified`: хеш і метадані не підтверджують джерело, історію редагувань чи автентичність. Метадані відео/аудіо та криміналістичний аналіз монтажу не реалізовані.
 
 Для виклику API NewsAgent задайте `NEWSAGENT_API_KEY` у середовищі MCP-хоста для цього сервера. Не додавайте ключ до Git. Без локального файлу або ключа `fetch_newsagent` повертає `not_configured`. `ingest_aisberg` так само повертає цей статус без шляху чи URL. Джерела документації: [схеми Aisberg](https://huggingface.co/datasets/aisbergpublicorganization/telegram-news-ua-dataset), [завантаження й ліцензія Aisberg](https://aisberg.live/data/), [API NewsAgent](https://newsagentdata.com/documentation/).
+
+Для перевірки EXIF встановіть додаткову залежність: `.\.venv\Scripts\python.exe -m pip install -e ".[media]"`.
 
 ---
 
