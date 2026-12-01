@@ -12,22 +12,23 @@ See the [data.gov.ua registry demo](examples/demo_registry_ua.md) for local CSV 
 
 The six MCP tools are `verify_claim` (heuristic claim signals against repository records), `search_repository` (literal search in aggregate reports), `ingest_aisberg` (load an explicitly supplied Aisberg file or URL), `fetch_newsagent` (load a local response or call the optional documented API; requires `NEWSAGENT_API_KEY`), `search_registry` (search a supplied local export), and `inspect_media` (local file hash and metadata inspection). Without the NewsAgent key or a local response file, `fetch_newsagent` reports `not_configured`.
 
-### Local Gradio demo
+## Локальне демо
 
-Install the optional Gradio and media extras, then start the interface from the repository directory:
-
-```powershell
-.\.venv\Scripts\python.exe -m pip install -e ".[dev,media,web]"
-.\.venv\Scripts\python.exe -m web_demo
-```
-
-The browser opens at `http://127.0.0.1:7860`. The three tabs provide claim analysis (including the Okhtyrka `12 vs 14` preset), local registry search, and media inspection. If `data/aisberg_sample.jsonl` is absent, Aisberg reports `not_configured`; a supplied missing path reports `unavailable`. The interface binds to loopback, disables Gradio analytics, keeps sharing disabled, and uses no external data APIs. Verdicts stay `unverified`: this highlights context and possible discrepancies, not an automatic judge of truth. Stop with `Ctrl+C`.
-
-To select a different local Aisberg file:
+Встановіть залежності та запустіть із кореня репозиторію:
 
 ```powershell
-.\.venv\Scripts\python.exe -m web_demo --aisberg-path .\data\aisberg_sample.jsonl
+python -m pip install -r requirements.txt
+python app.py
 ```
+
+The Gradio demo highlights contextual matches and the Okhtyrka `12 vs 14` number discrepancy while keeping the verdict `unverified`; it does not contact external APIs. By default it reads `data/aisberg_sample.jsonl`; set `AISBERG_PATH` to use another local file:
+
+```powershell
+$env:AISBERG_PATH = ".\data\aisberg_sample.jsonl"
+python app.py
+```
+
+The local server listens on `127.0.0.1:7860`; stop it with `Ctrl+C`. If the file is missing, the UI explains how to provide it or set `AISBERG_PATH`.
 
 ### MCP visual demo
 
@@ -143,6 +144,8 @@ ingest/                         # normalized records and repository/Aisberg/News
 registries/                     # local CSV/JSON/JSONL registry-export lookup
 media_verify/                   # local hash, format, and optional EXIF inspection
 web_demo/                       # optional Gradio local interface
+app.py                          # root entry point for the local web demo
+requirements.txt                # pinned Gradio demo dependency
 tests/                          # Python tests
 pyproject.toml                  # Python package and MCP SDK dependency
 run_pipeline.R
