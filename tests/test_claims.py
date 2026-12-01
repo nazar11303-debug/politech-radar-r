@@ -62,8 +62,63 @@ class VerifyClaimTests(unittest.TestCase):
             result["signals"]["numeric_discrepancies"][0]["values"],
             ["12", "14"],
         )
+        self.assertEqual(
+            result["signals"]["numeric_discrepancies"][0]["units"],
+            ["people", "people"],
+        )
         self.assertEqual(result["verdict"], "unverified")
         self.assertIsNone(result["confidence"])
+
+    def test_equivalent_integer_and_decimal_values_are_not_discrepancies(self):
+        claim = "Okhtyrka drone strike injured 12 people near the city center."
+        records = [
+            IngestRecord(text=claim, source="Channel A", record_id="post-12"),
+            IngestRecord(
+                text=(
+                    "Okhtyrka drone strike injured 12.0 people "
+                    "near the city center."
+                ),
+                source="Channel B",
+                record_id="post-12-decimal",
+            ),
+        ]
+
+        result = verify_claim(claim, records=records)
+
+        self.assertFalse(result["signals"]["contradiction_detected"])
+        self.assertEqual(result["signals"]["numeric_discrepancies"], [])
+        self.assertEqual(result["verdict"], "unverified")
+        self.assertIsNone(result["confidence"])
+
+    def test_count_and_percentage_units_are_not_compared(self):
+        claim = "Okhtyrka drone strike injured 12 people near the city center."
+        for percentage in ("12%", "14%"):
+            with self.subTest(percentage=percentage):
+                records = [
+                    IngestRecord(
+                        text=claim,
+                        source="Channel A",
+                        record_id="count",
+                    ),
+                    IngestRecord(
+                        text=(
+                            "Okhtyrka drone strike injured "
+                            f"{percentage} of people near the city center."
+                        ),
+                        source="Channel B",
+                        record_id="percentage",
+                    ),
+                ]
+
+                result = verify_claim(claim, records=records)
+
+                self.assertFalse(result["signals"]["contradiction_detected"])
+                self.assertEqual(
+                    result["signals"]["numeric_discrepancies"],
+                    [],
+                )
+                self.assertEqual(result["verdict"], "unverified")
+                self.assertIsNone(result["confidence"])
 
     def test_unrelated_numbers_do_not_trigger_numeric_discrepancy(self):
         claim = "Okhtyrka drone strike injured 12 people."

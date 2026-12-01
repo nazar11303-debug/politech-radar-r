@@ -56,6 +56,7 @@ The following is a field-selected excerpt from the real backend result for the c
     "numeric_discrepancies": [
       {
         "values": ["12", "14"],
+        "units": ["людей", "людей"],
         "record_ids": ["aisberg_sample.jsonl:24", "aisberg_sample.jsonl:92"],
         "channels": [
           "СУСПІЛЬНЕ НОВИНИ",
@@ -70,12 +71,12 @@ The following is a field-selected excerpt from the real backend result for the c
     "No supplied source reference was fetched or authenticated.",
     "No claim has been independently confirmed or refuted; verdict remains unverified and confidence is null.",
     "Matched posts and report rows provide context only; mention frequency does not establish truth.",
-    "Different numbers appear in records with overlapping claim terms and nearby context; this is a possible discrepancy signal, not proof that the records describe the same event or that either value is correct."
+    "Different normalized numbers appear in records with overlapping claim terms and matching adjacent unit context; this is a possible discrepancy signal, not proof that the records describe the same event or that either value is correct."
   ]
 }
 ```
 
-`contradiction_detected=true` means that the claim's number and a different number occurred in separate records with overlapping claim terms and nearby word context. It is a lead for human review, not a factual contradiction adjudication. `matched_record_count=717` is broad lexical overlap, not 717 independent sources. The older `inconsistent_source_reports` field remains `false` because it compares exact imported fact-check verdict labels; it does not detect differences between numbers in ordinary posts.
+`contradiction_detected=true` means that the claim's normalized number and a different normalized number occurred in separate records with overlapping claim terms and matching adjacent unit context. Equivalent forms such as `12` and `12.0` are treated as the same value; different units, such as a count and a percentage, are not compared. This is a lead for human review, not a factual contradiction adjudication. `matched_record_count=717` is broad lexical overlap, not 717 independent sources. The older `inconsistent_source_reports` field remains `false` because it compares exact imported fact-check verdict labels; it does not detect differences between numbers in ordinary posts.
 
 The responsible conclusion is therefore **not** to select 12 or 14 as established fact. The sample shows a discrepancy in what these posts reported. It does not explain the difference or verify either figure against an official incident record or other primary source.
 

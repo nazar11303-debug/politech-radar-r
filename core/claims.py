@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from datetime import date
+from decimal import Decimal
 from typing import Any, Sequence
 
 from ingest.models import IngestRecord
@@ -34,6 +35,13 @@ NEGATION_MARKERS = {
 }
 _MIN_MATCHED_CLAIM_TERMS = 3
 _MIN_SHARED_NUMBER_CONTEXT_TERMS = 5
+_PERCENT_UNITS = {
+    "percent",
+    "percentage",
+    "відсотка",
+    "відсотків",
+    "відсоток",
+}
 
 
 def _terms(text: str) -> list[str]:
@@ -62,7 +70,9 @@ def _dates(text: str) -> list[str]:
     return list(dict.fromkeys(found))
 
 
-def _numeric_mentions(text: str) -> list[tuple[str, set[str]]]:
+def _numeric_mentions(
+    text: str,
+) -> list[tuple[str, str | None, set[str]]]:
     valid_dates = _dates(text)
     date_spans = [
         match.span()
@@ -74,7 +84,7 @@ def _numeric_mentions(text: str) -> list[tuple[str, set[str]]]:
         for match in TOKEN_PATTERN.finditer(text)
         if any(character.isalpha() for character in match.group())
     ]
-    mentions: list[tuple[str, set[str]]] = []
+    mentions: list[tuple[str, str | None, set[str]]] = []
     for number in NUMBER_PATTERN.finditer(text):
         if any(
             number.start() < date_end and number.end() > date_start
@@ -86,29 +96,50 @@ def _numeric_mentions(text: str) -> list[tuple[str, set[str]]]:
             for match in word_matches
             if match.end() <= number.start()
         ][-4:]
-        following = [
-            match.group()
+        following_matches = [
+            match
             for match in word_matches
             if match.start() >= number.end()
         ][:4]
-        value = re.sub(r"\s+", "", number.group()).replace(",", ".")
-        mentions.append((value, set(_terms(" ".join(preceding + following)))))
+        raw_value = number.group().strip().replace("%", "").replace(",", ".")
+        numeric_value = Decimal(raw_value)
+        value = (
+            "0"
+            if numeric_value.is_zero()
+            else format(numeric_value.normalize(), "f")
+        )
+        unit = None
+        if "%" in number.group():
+            unit = "percent"
+        elif following_matches:
+            adjacent_word = following_matches[0].group().casefold()
+            unit = (
+                "percent"
+                if adjacent_word in _PERCENT_UNITS
+                else adjacent_word
+            )
+        following = [match.group() for match in following_matches]
+        mentions.append(
+            (value, unit, set(_terms(" ".join(preceding + following))))
+        )
     return mentions
 
 
 def _numeric_discrepancies(
-    claim_mentions: list[tuple[str, set[str]]],
+    claim_mentions: list[tuple[str, str | None, set[str]]],
     matched_records: Sequence[tuple[int, IngestRecord, list[str]]],
 ) -> list[dict[str, Any]]:
     """Find possible numeric conflicts in similar record contexts, not truth."""
     if not claim_mentions:
         return []
 
-    claim_contexts: dict[str, list[set[str]]] = {}
-    for value, context_terms in claim_mentions:
-        claim_contexts.setdefault(value, []).append(context_terms)
+    claim_contexts: dict[tuple[str, str | None], list[set[str]]] = {}
+    for value, unit, context_terms in claim_mentions:
+        claim_contexts.setdefault((value, unit), []).append(context_terms)
 
-    baseline_by_value: dict[str, tuple[IngestRecord, set[str]]] = {}
+    baseline_by_value: dict[
+        tuple[str, str | None], tuple[IngestRecord, set[str]]
+    ] = {}
     for _, record, matched_terms in matched_records:
         if (
             len(matched_terms) < _MIN_MATCHED_CLAIM_TERMS
@@ -116,17 +147,18 @@ def _numeric_discrepancies(
             or record.metadata.get("incomplete") is True
         ):
             continue
-        for value, context_terms in _numeric_mentions(record.text):
-            if value not in claim_contexts:
+        for value, unit, context_terms in _numeric_mentions(record.text):
+            mention = (value, unit)
+            if mention not in claim_contexts:
                 continue
             if any(
                 len(context_terms & claim_context) >= _MIN_SHARED_NUMBER_CONTEXT_TERMS
-                for claim_context in claim_contexts[value]
+                for claim_context in claim_contexts[mention]
             ):
-                baseline_by_value.setdefault(value, (record, context_terms))
+                baseline_by_value.setdefault(mention, (record, context_terms))
 
     discrepancies: list[dict[str, Any]] = []
-    seen: set[tuple[str, str, str, str]] = set()
+    seen: set[tuple[str, str, str, str, str, str]] = set()
     for _, record, matched_terms in matched_records:
         if (
             len(matched_terms) < _MIN_MATCHED_CLAIM_TERMS
@@ -134,9 +166,16 @@ def _numeric_discrepancies(
             or record.metadata.get("incomplete") is True
         ):
             continue
-        for value, context_terms in _numeric_mentions(record.text):
-            for claim_value, (claim_record, claim_context) in baseline_by_value.items():
-                if value == claim_value or record is claim_record:
+        for value, unit, context_terms in _numeric_mentions(record.text):
+            for (
+                claim_value,
+                claim_unit,
+            ), (claim_record, claim_context) in baseline_by_value.items():
+                if (
+                    (value, unit) == (claim_value, claim_unit)
+                    or unit != claim_unit
+                    or record is claim_record
+                ):
                     continue
                 shared_context_terms = context_terms & claim_context
                 if len(shared_context_terms) < _MIN_SHARED_NUMBER_CONTEXT_TERMS:
@@ -144,8 +183,10 @@ def _numeric_discrepancies(
                 key = (
                     claim_record.record_id or claim_record.source,
                     claim_value,
+                    claim_unit or "",
                     record.record_id or record.source,
                     value,
+                    unit or "",
                 )
                 if key in seen:
                     continue
@@ -153,6 +194,7 @@ def _numeric_discrepancies(
                 discrepancies.append(
                     {
                         "values": [claim_value, value],
+                        "units": [claim_unit, unit],
                         "record_ids": [
                             claim_record.record_id,
                             record.record_id,
@@ -357,7 +399,7 @@ def verify_claim(
         )
     if numeric_discrepancies:
         limitations.append(
-            "Different numbers appear in records with overlapping claim terms and nearby context; this is a possible discrepancy signal, not proof that the records describe the same event or that either value is correct."
+            "Different normalized numbers appear in records with overlapping claim terms and matching adjacent unit context; this is a possible discrepancy signal, not proof that the records describe the same event or that either value is correct."
         )
     if incomplete_records:
         limitations.append(
