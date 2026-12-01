@@ -1,0 +1,76 @@
+import unittest
+from datetime import datetime, timezone
+
+from core.claims import extract_claim_signals, verify_claim
+from ingest.models import IngestRecord
+
+
+class VerifyClaimTests(unittest.TestCase):
+    def test_extracts_terms_entities_numbers_and_valid_dates(self):
+        signals = extract_claim_signals(
+            "Ukraine reported 42 incidents on 2026-03-01 and 31.02.2026."
+        )
+
+        self.assertIn("ukraine", signals["key_terms"])
+        self.assertIn("Ukraine", signals["entities_heuristic"])
+        self.assertEqual(signals["numbers"], ["42"])
+        self.assertEqual(signals["dates"], ["2026-03-01"])
+
+    def test_rejects_empty_claim(self):
+        with self.assertRaises(ValueError):
+            verify_claim("  ")
+
+    def test_matching_report_terms_are_context_not_confirmation(self):
+        record = IngestRecord(
+            text="Ukraine 42 incidents",
+            source="output/narrative_report.csv",
+            metadata={"count": 3},
+            record_type="aggregate_metric",
+        )
+
+        result = verify_claim("Ukraine reported 42 incidents", records=[record])
+
+        self.assertEqual(result["verdict"], "unverified")
+        self.assertIsNone(result["confidence"])
+        self.assertEqual(result["signals"]["evidence_coverage"], "context_only")
+        self.assertEqual(result["evidence"][0]["status"], "context_only")
+
+    def test_no_matching_evidence_is_explicit(self):
+        result = verify_claim("A unique claim without data")
+
+        self.assertEqual(result["signals"]["evidence_coverage"], "no_matching_records")
+        self.assertIn("No matching records were found in the supplied corpus.", result["limitations"])
+
+    def test_reports_inconsistent_source_verdicts_and_incomplete_data(self):
+        claim = "Ukraine reported 42 incidents"
+        records = [
+            IngestRecord(
+                text=claim,
+                source="Aisberg report A",
+                metadata={"claim": claim, "reported_verdict": "True"},
+                record_type="reported_factcheck",
+            ),
+            IngestRecord(
+                text=claim,
+                source="Aisberg report B",
+                metadata={"claim": claim, "reported_verdict": "False"},
+                record_type="reported_factcheck",
+            ),
+            IngestRecord(
+                text="Ukraine reported incidents",
+                source="incomplete fixture",
+                timestamp=datetime.now(timezone.utc),
+                source_status="unavailable",
+            ),
+        ]
+
+        result = verify_claim(claim, records=records)
+
+        self.assertEqual(result["signals"]["source_reported_verdicts"], ["false", "true"])
+        self.assertTrue(result["signals"]["inconsistent_source_reports"])
+        self.assertEqual(result["signals"]["incomplete_record_count"], 1)
+        self.assertEqual(result["verdict"], "unverified")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -80,6 +80,13 @@ data/
 output/
   narrative_report.csv          # generated
   plots/                        # generated PNGs
+core/                           # claim signals, evidence coverage, and limitations
+mcp_server/                     # local MCP tools (Python)
+ingest/                         # normalized records and repository/Aisberg/NewsAgent adapters
+registries/                     # future registry-lookup interface
+media_verify/                   # future media-verification interface
+tests/                          # Python tests
+pyproject.toml                  # Python package and MCP SDK dependency
 run_pipeline.R
 ```
 
@@ -88,6 +95,82 @@ run_pipeline.R
 Collection is limited to up to five recent public preview pages per channel at run time, not a complete archive. Keyword frames are intentionally inspectable heuristics; they can miss context, irony, negation, and ambiguous wording. The project performs no stance, truth, or author-intent classification.
 
 The generated `data/raw_posts.csv` contains post text and is excluded from version control. Run the pipeline locally to create it; only aggregate analysis results and plots are tracked.
+
+## Modular Python MCP tools
+
+The package exposes four local MCP tools:
+
+- `verify_claim` accepts a claim plus optional context, source references, and date. It returns `claim`, `verdict`, `confidence`, `evidence`, `limitations`, and `signals`. Signals include heuristic terms/entities/numbers/dates, record matches, evidence coverage, and source-reported verdict inconsistencies. A mention or an imported verdict never becomes independent confirmation: verdict stays `unverified`, confidence is `null`, and caller-provided source references are `not_checked`.
+- `search_repository` searches literal word overlap in CSV summaries under `output/`. Matches are marked `aggregate_context_only`; counts and keyword-frame labels are not evidence that a claim is true. The ignored `data/raw_posts.csv` is never read.
+- `ingest_aisberg` reads an explicitly supplied Aisberg monthly JSONL snapshot or per-cluster JSON file, or fetches a directly supplied HTTP(S) URL. It does not download the dataset by default and enforces a record limit.
+- `fetch_newsagent` reads a local JSON/JSONL response file or requests the documented NewsAgent Data `/v1/feed` endpoint when `NEWSAGENT_API_KEY` is configured. The key is sent only to the documented HTTPS host; query parameters are restricted to those in its published API documentation. Provider scores and labels are imported data, not independently verified conclusions.
+
+The R pipeline remains the data-generation and analysis layer. `ingest/repository.py` adapts its aggregate CSV output into normalized records; the adapter only reads CSV files under `output/`, never files in `data/` or ignored raw inputs. Aisberg monthly records and cluster fact-check reports are supported using the dataset's published schemas. Aisberg data is CC BY 4.0; attribute the dataset if reusing it. The NewsAgent endpoint and `X-API-Key` authentication follow the provider's docs. These external adapters preserve source and status, but do not validate upstream claims or evidence.
+
+`registries/` and `media_verify/` remain interfaces only; no registry or media-verification provider is configured.
+
+### Install and run
+
+Python 3.11+ and the official MCP Python SDK v2 are required. From the repository directory:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -e ".[dev]"
+.\.venv\Scripts\python.exe -m mcp_server
+```
+
+The server uses MCP stdio transport by default. Keep the server process under the MCP host; do not run the command in a terminal and expect it to print a response.
+
+Example Claude Desktop `claude_desktop_config.json` entry (replace the paths with your local repository path):
+
+```json
+{
+  "mcpServers": {
+    "politech-radar-r": {
+      "command": "C:\\path\\to\\politech-radar-r\\.venv\\Scripts\\python.exe",
+      "args": ["-m", "mcp_server"]
+    }
+  }
+}
+```
+
+Run the unit tests and the MCP stdio subprocess integration test with:
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s tests
+.\.venv\Scripts\python.exe -m pytest
+```
+
+For the optional NewsAgent API tool, configure `NEWSAGENT_API_KEY` in the MCP host's environment for this server. Do not commit the key. Without a local response path or configured key, `fetch_newsagent` reports `not_configured`. `ingest_aisberg` similarly reports `not_configured` unless a local file or direct URL is supplied. The external adapters can also be used directly from Python:
+
+```python
+from ingest.aisberg import AisbergDatasetAdapter
+from ingest.newsagent import NewsAgentAdapter
+
+aisberg = AisbergDatasetAdapter(path="data/08_2026.jsonl", max_records=500).load()
+news = NewsAgentAdapter(
+    api_key=None,  # pass a locally configured key to make an API request
+    path="response.json",
+).load()
+```
+
+Official source documentation:
+
+- [Aisberg dataset card and schemas](https://huggingface.co/datasets/aisbergpublicorganization/telegram-news-ua-dataset) · [dataset downloads and licence](https://aisberg.live/data/)
+- [NewsAgent Data API documentation](https://newsagentdata.com/documentation/)
+
+### Модульні інструменти Python MCP
+
+Доступні чотири локальні інструменти MCP:
+
+- `verify_claim` приймає твердження та необов'язкові контекст, посилання на джерела й дату. Результат містить `claim`, `verdict`, `confidence`, `evidence`, `limitations` і `signals`. Сигнали включають евристичні терми/сутності/числа/дати, збіги записів, наявність контексту та розбіжність вердиктів джерел. Згадка чи імпортований вердикт не стають незалежним підтвердженням: вердикт лишається `unverified`, впевненість — `null`, надані посилання позначаються `not_checked`.
+- `search_repository` шукає буквальні збіги слів у CSV-звітах із `output/`. Збіги мають статус `aggregate_context_only`; частоти та фрейми не доводять істинність твердження. Ігнорований файл `data/raw_posts.csv` не читається.
+- `ingest_aisberg` читає явно переданий місячний JSONL-файл або JSON-звіт кластера Aisberg чи завантажує прямо переданий HTTP(S) URL. Автоматичного завантаження датасету немає; діє обмеження кількості записів.
+- `fetch_newsagent` читає локальну JSON/JSONL-відповідь або викликає документований endpoint NewsAgent Data `/v1/feed`, якщо налаштовано `NEWSAGENT_API_KEY`. Ключ передається лише документованому HTTPS-хосту; параметри обмежені опублікованою документацією API. Оцінки й мітки провайдера не є незалежно перевіреними висновками.
+
+R-конвеєр залишається шаром збору й аналізу. `ingest/repository.py` перетворює агреговані CSV-звіти на нормалізовані записи та читає лише CSV з `output/`, не звертаючись до `data/` чи ігнорованих сирих файлів. Місячні записи й звіти фактчекінгу Aisberg читаються за опублікованими схемами. Ліцензія Aisberg — CC BY 4.0; при повторному використанні потрібна атрибуція. Endpoint і заголовок `X-API-Key` NewsAgent узяті з документації провайдера. Адаптери зберігають джерело та статус, але не перевіряють твердження чи докази першоджерел. `registries/` і `media_verify/` поки є лише інтерфейсами.
+
+Для виклику API NewsAgent задайте `NEWSAGENT_API_KEY` у середовищі MCP-хоста для цього сервера. Не додавайте ключ до Git. Без локального файлу або ключа `fetch_newsagent` повертає `not_configured`. `ingest_aisberg` так само повертає цей статус без шляху чи URL. Джерела документації: [схеми Aisberg](https://huggingface.co/datasets/aisbergpublicorganization/telegram-news-ua-dataset), [завантаження й ліцензія Aisberg](https://aisberg.live/data/), [API NewsAgent](https://newsagentdata.com/documentation/).
 
 ---
 

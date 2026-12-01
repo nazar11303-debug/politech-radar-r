@@ -2,3 +2,7 @@
 .RData
 .Rproj.user/
 data/raw_posts.csv
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
