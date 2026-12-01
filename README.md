@@ -10,6 +10,8 @@ See the [Aisberg sample demo](examples/demo_aisberg.md) for a reproducible analy
 
 See the [data.gov.ua registry demo](examples/demo_registry_ua.md) for local CSV searches, and the [external MCP setup and capture checklist](examples/mcp_external_setup.md) for Claude Desktop, Cursor, and a screenshot/GIF walkthrough.
 
+See the [NewsAgent feed and claim-review demo](examples/demo_newsagent.md) for the adapter's safe PowerShell runner and its current `not_configured` result when no API key is present.
+
 The six MCP tools are `verify_claim` (heuristic claim signals against repository records), `search_repository` (literal search in aggregate reports), `ingest_aisberg` (load an explicitly supplied Aisberg file or URL), `fetch_newsagent` (load a local response or call the documented API when configured), `search_registry` (search a supplied local export), and `inspect_media` (local file hash and metadata inspection).
 
 ### Windows MCP configuration
